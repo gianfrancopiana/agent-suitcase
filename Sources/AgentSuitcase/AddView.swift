@@ -57,7 +57,7 @@ struct AddView: View {
   private var name: String { draft.label.trimmingCharacters(in: .whitespaces) }
 
   var body: some View {
-    Page(hint: hint) {
+    Page {
       if let target {
         SettingRow {
           Text(target.app.name).name()
@@ -91,7 +91,8 @@ struct AddView: View {
         .help(isGuided ? "Click Add in this window when you need another account." : "")
       if !kept.isEmpty {
         Text("Brings back its earlier data").text(Theme.ink)
-      } else if model.addsWatch, hint == nil {
+      } else if model.addsWatch, !isGuided {
+        // The first setup has its own step for it.
         Text("Also adds a background item for logins").text().lineLimit(1)
           .help("It sends each login to the right app.")
       }
@@ -132,11 +133,6 @@ struct AddView: View {
   private var returning: [AgentApp] {
     model.keptApps(target?.suitcase.label ?? name, id: target?.suitcase.id).filter(model.canAdd)
   }
-
-  /// The first setup has the space for a complete explanation.
-  private var hint: String? { isGuided && model.addsWatch ? Self.watchHint : nil }
-  static let watchHint =
-    "This adds a background item, so that each app opens with the right account."
 
   private var hasSkillRow: Bool {
     // The first setup asks only what it must know.

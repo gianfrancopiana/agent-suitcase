@@ -9,6 +9,8 @@ struct ContentView: View {
     case suitcase(String?)
     case new
     case addition(String, AgentApp)
+    /// The question about the background item, before the next steps for these apps.
+    case allow(String, [AgentApp])
     /// The next steps for the apps that the suitcase with this label gets.
     case ready(String, [AgentApp])
     /// An agent does the first setup, and there is no new suitcase yet.
@@ -75,6 +77,9 @@ struct ContentView: View {
           + model.unopened[$0.id, default: []].map(\.rawValue)
       }
     ) { follow() }
+    .onChange(of: model.watch) { _, watch in
+      if case .allow(let label, let apps) = place, watch == .on { show(.ready(label, apps)) }
+    }
     // The window is not visible yet.
     .onAppear {
       model.prepare()
@@ -127,6 +132,7 @@ struct ContentView: View {
   private var title: Text {
     switch place {
     case .new where isGuided: Step.second.title
+    case .allow: Step.allow.title
     case .ready: isGuided ? Step.ready.title : Text(Step.ready.name)
     case .new, .suitcase, .addition, .waiting: Text(verbatim: "")
     }
@@ -164,7 +170,7 @@ struct ContentView: View {
         if group.id == id, !group.apps.contains(where: { $0.app == app }) { group.apps += new }
         return group
       }
-    case .suitcase, .ready, .waiting: return model.dock
+    case .suitcase, .allow, .ready, .waiting: return model.dock
     }
   }
 
@@ -173,7 +179,7 @@ struct ContentView: View {
     case .suitcase(let id): id ?? first?.id ?? groups.first?.id
     case .new: Dock.newID
     case .addition(let id, _): id
-    case .ready(let label, _): model.diagnosis(label: label)?.id ?? Dock.newID
+    case .allow(let label, _), .ready(let label, _): model.diagnosis(label: label)?.id ?? Dock.newID
     case .waiting: nil
     }
   }
@@ -188,6 +194,8 @@ struct ContentView: View {
         settings(id)
       }
     case .new: add()
+    case .allow(let label, let apps):
+      AllowView(model: model) { show(.ready(label, apps)) }.transition(.opacity)
     case .ready(let label, let apps):
       ReadyView(label: label, apps: apps, model: model) {
         let id = model.diagnosis(label: label)?.id
@@ -220,13 +228,14 @@ struct ContentView: View {
     } added: { label, result in
       let entered = draft
       drafts[this] = nil
-      let next = Place.ready(label, AgentApp.allCases.filter(entered.apps.contains))
+      let apps = AgentApp.allCases.filter(entered.apps.contains)
+      let next = model.asksForWatch ? Place.allow(label, apps) : .ready(label, apps)
       show(next)
       Task {
         if await result.value { return }
         drafts[this] = entered
         // The user can already be in a different view.
-        if place == next { show(this) }
+        if place == next || place == .ready(label, apps) { show(this) }
       }
     }
     .transition(.opacity)
@@ -307,6 +316,9 @@ struct ContentView: View {
       } else {
         place = .suitcase(first?.id)
       }
+    case .allow(let label, let apps):
+      if apps.contains(where: { model.isAdding($0, label: label) }) { return }
+      if model.diagnosis(label: label) == nil { place = .suitcase(first?.id) }
     case .ready(let label, let apps):
       if apps.contains(where: { model.isAdding($0, label: label) }) { return }
       if let suitcase = model.diagnosis(label: label) {
@@ -330,6 +342,8 @@ struct ContentView: View {
   private func start(_ new: Place) {
     markSeen()
     model.leaveAgentSetup()
+    // Outside the steps, the background item starts without a question.
+    if new == .new { model.asksForWatch = isGuided && model.addsWatch }
     switch new {
     case .new: draft = drafts[new] ?? .init(model, target: nil)
     case .addition(let id, let app):
@@ -337,7 +351,9 @@ struct ContentView: View {
     case .suitcase:
       isGuided = false
       setup = .none
-    case .ready, .waiting: break
+      model.asksForWatch = false
+    case .ready: model.asksForWatch = false
+    case .allow, .waiting: break
     }
     place = new
   }

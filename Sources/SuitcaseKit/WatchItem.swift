@@ -1,4 +1,5 @@
 import Foundation
+import ServiceManagement
 
 /// The background item that corrects a wrong start of an app copy, and receives `claude://` links.
 ///
@@ -8,6 +9,8 @@ public struct WatchItem {
   static let label = "com.agentsuitcase.watch"
   static let bundleID = label
   public static let subject = "Watch"
+  /// The user sees this name in System Settings, and in a browser before it opens a link.
+  public static let name = "Agent Suitcase Links"
   /// `launchd` starts the program with these arguments.
   static let arguments = ["watch", "run"]
   private static let configVariable = "XDG_CONFIG_HOME"
@@ -25,12 +28,21 @@ public struct WatchItem {
     locations.home.appending(path: "Library/LaunchAgents/\(Self.label).plist")
   }
   private var folder: URL { locations.configHome.appending(path: "agentsuitcase/watch") }
-  /// macOS gives links only to an app. A browser shows this name before it opens a link.
-  var app: URL { folder.appending(path: "Agent Suitcase Links.app") }
+  /// macOS gives links only to an app.
+  var app: URL { folder.appending(path: "\(Self.name).app") }
   /// A copy of the `suitcase` command. The original can move, for example with the window.
   var program: URL { app.appending(path: Launcher.program) }
   /// A command without an app around it cannot receive links, so `turnOn` removes it.
   private var oldProgram: URL { folder.appending(path: "suitcase") }
+
+  /// True if the item is off in System Settings. Only the user can turn it on again there.
+  public var isBlocked: Bool {
+    files.fileExists(atPath: propertyList.path)
+      && SMAppService.statusForLegacyPlist(at: propertyList) == .requiresApproval
+  }
+
+  /// Opens the list of background items in System Settings.
+  public static func openSettings() { SMAppService.openSystemSettingsLoginItems() }
 
   public enum State: Sendable { case off, stopped, old, on }
 
@@ -84,7 +96,7 @@ public struct WatchItem {
       .write(to: propertyList, options: .atomic)
     guard actions.load(Self.label, propertyList) else {
       throw Failure(
-        "macOS did not start the background item. Open System Settings > General > Login Items, and allow \"Agent Suitcase Links\". Then try again."
+        "macOS did not start the background item. Open System Settings > General > Login Items & Extensions, and allow \"\(Self.name)\". Then try again."
       )
     }
     return changes

@@ -3,18 +3,19 @@ import SwiftUI
 
 /// The steps of the first setup. The title bar shows them.
 enum Step: Int {
-  case first = 1, second, ready
+  case first = 1, second, allow, ready
 
   var name: String {
     switch self {
     case .first: "Name the account you use now"
     case .second: "Add another account"
+    case .allow: "Allow the background item"
     case .ready: "Open and sign in"
     }
   }
 
   var title: Text {
-    Text("Step \(rawValue) of 3").foregroundStyle(Theme.inkSoft) + Text("   \(name)")
+    Text("Step \(rawValue) of 4").foregroundStyle(Theme.inkSoft) + Text("   \(name)")
   }
 }
 

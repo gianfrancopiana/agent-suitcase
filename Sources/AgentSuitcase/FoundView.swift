@@ -53,7 +53,7 @@ struct StartView: View {
   }
 
   private var searchText: String {
-    if !model.foundNothing { return "It takes three steps." }
+    if !model.foundNothing { return "It takes four steps." }
     if model.hasOldChatGPT { return "Open Claude, or install the ChatGPT app with Codex." }
     return "No app found. Open Claude or ChatGPT first."
   }
@@ -139,13 +139,17 @@ struct FoundView: View {
   /// Where these apps come from, and why there is no choice of an icon.
   private var hint: String? {
     guard isFirst else {
-      return model.addsWatch && found.contains { !$0.isDefault } ? AddView.watchHint : nil
+      return model.addsWatch && found.contains { !$0.isDefault } ? watchHint : nil
     }
     let apps = adoption.added[0].instances.map(\.kind.name)
     return apps.count == 1
       ? "This is the \(apps[0]) app that you already use. It keeps its icon, login, and chats."
       : "These are the \(apps.joined(separator: " and ")) apps that you already use. "
         + "They keep their icons, logins, and chats."
+  }
+
+  private var watchHint: String {
+    "This adds a background item, so that each app opens with the right account."
   }
 
   private var list: some View {

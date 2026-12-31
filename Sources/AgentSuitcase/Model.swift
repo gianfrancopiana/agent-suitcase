@@ -55,8 +55,14 @@ final class Model {
   /// An original app that the user installed after the setup.
   private(set) var newcomer: Adoption?
   private(set) var watch = WatchItem.State.off
+  /// True if the background item is off in System Settings.
+  private(set) var isWatchBlocked = false
+  /// True until the first setup asked the user for the background item. It must not start before.
+  var asksForWatch = false
+  /// True if the background item had its chance to start.
+  var triedWatch: Bool { attempted.contains(.watch) }
   /// The automatic work that already ran. If it failed, the window shows a button instead.
-  @ObservationIgnored private var attempted: Set<Upkeep.Work> = []
+  private var attempted: Set<Upkeep.Work> = []
   private(set) var isFinding = false
   /// True if the last search found no app.
   private(set) var foundNothing = false
@@ -201,7 +207,23 @@ final class Model {
   var addsWatch: Bool { watch == .off }
 
   /// For the button of the finding. Unlike the automatic start, this shows why it does not start.
-  func startWatch() { perform { _ = try WatchItem(locations: $0).turnOn() } }
+  func startWatch() {
+    if isWatchBlocked { return WatchItem.openSettings() }
+    perform { _ = try WatchItem(locations: $0).turnOn() }
+  }
+
+  /// The user agreed to it in the first setup.
+  func allowWatch() {
+    asksForWatch = false
+    attempted.insert(.watch)
+    guard isInstalledApp else { return }
+    perform {
+      do { try Upkeep(locations: $0).perform(.watch) } catch {
+        // The step then shows what to do in System Settings.
+        if !WatchItem(locations: $0).isBlocked { throw error }
+      }
+    }
+  }
 
   /// A program from the build folder must not go into the launchers or the watch of the user.
   private var isInstalledApp: Bool { Bundle.main.bundleIdentifier == "com.agentsuitcase.app" }
@@ -209,6 +231,7 @@ final class Model {
   private func keepUp(_ due: [Upkeep.Work]) {
     guard isInstalledApp, !isFinishing else { return }
     let work = due.filter { work in
+      if work == .watch, asksForWatch { return false }
       // The user can edit the skill. Only a new version of this app replaces it.
       if work == .skill, UserDefaults.standard.string(forKey: "skill") == SkillInstaller.text {
         return false
@@ -309,7 +332,7 @@ final class Model {
       designs: Dictionary(uniqueKeysWithValues: apps.map { ($0.app, $0.icon) }))
     additions.append(addition)
     let kept = keptApps(label, id: id)
-    let turnsOnWatch = isInstalledApp
+    let turnsOnWatch = isInstalledApp && !asksForWatch
     let work = perform {
       // The label can change while the window is open. The ID never changes.
       var id = id
@@ -580,6 +603,7 @@ final class Model {
     let registry: Registry
     let diagnoses: [Diagnosis]
     let watch: WatchItem.State
+    let isWatchBlocked: Bool
     let docked: Set<String>?
     let newcomer: Adoption?
     let due: [Upkeep.Work]
@@ -605,6 +629,7 @@ final class Model {
       diagnoses = try Doctor(registry: registry, locations: locations, probe: probe).examine()
       // After the examination, because a new watch needs a moment to start.
       watch = try upkeep.watchState()
+      isWatchBlocked = WatchItem(locations: locations).isBlocked
       docked = DockEditor(locations: locations).paths()
       newcomer = registry.suitcases.isEmpty || isKnown ? nil : originals
       due = upkeep.due(diagnoses, watch: watch, originals: originals)
@@ -640,8 +665,9 @@ final class Model {
       unopened = state.unopened
       diagnoses = state.diagnoses
       watch = state.watch
-      // If something stops it later, it can start again.
-      if watch == .on { attempted.remove(.watch) }
+      // If something stops it later, or the user allows it in System Settings, it can start again.
+      if watch == .on || isWatchBlocked && !state.isWatchBlocked { attempted.remove(.watch) }
+      isWatchBlocked = state.isWatchBlocked
       docked = state.docked
       newcomer = state.newcomer
       iconApps = state.iconApps
