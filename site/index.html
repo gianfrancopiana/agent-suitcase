@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Suitcase: run all your Claude and ChatGPT accounts at the same time</title>
+<meta name="description" content="Give each Claude and ChatGPT account its own app on your Mac, and run them all at the same time. Free and open source.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f4f6f3">
+<link rel="canonical" href="https://agentsuitcase.com/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/touch.png">
+<link rel="preload" href="font/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="motion.js"></script>
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://agentsuitcase.com/">
+<meta property="og:title" content="Run all your Claude and ChatGPT accounts at the same time">
+<meta property="og:description" content="One suitcase for work, one for personal stuff, and as many more as you want. Free and open source.">
+<meta property="og:image" content="https://agentsuitcase.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A Mac desktop, half night and half day, with Claude and ChatGPT open for personal and for work.">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<svg class="symbols" aria-hidden="true">
+  <symbol id="logo" viewBox="160 224 704 576"><path fill="currentColor" fill-rule="evenodd" d="M216 352H320V280A56 56 0 0 1 376 224H648A56 56 0 0 1 704 280V352H808A56 56 0 0 1 864 408V744A56 56 0 0 1 808 800H216A56 56 0 0 1 160 744V408A56 56 0 0 1 216 352Z M376 280H648V352H376Z M512 408H808V744H512Z M352 512H416V640H352Z M608 512H672V640H608Z"/></symbol>
+  <symbol id="github" viewBox="0 0 16 16"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></symbol>
+  <symbol id="down" viewBox="0 0 18 18"><path d="M9 2v9M5 7.5 9 11.5l4-4M2.5 15.5h13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="check" viewBox="0 0 18 18"><path d="M4 9.5 7.5 13 14 5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="busy" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><path d="M9 2.5A6.5 6.5 0 0 1 15.5 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+</svg>
+
+<header>
+  <a class="brand" href="/"><svg aria-hidden="true"><use href="#logo"/></svg>Agent Suitcase</a>
+  <nav aria-label="Main">
+    <a class="github" aria-label="GitHub" href="https://github.com/gianfrancopiana/agent-suitcase"><svg aria-hidden="true"><use href="#github"/></svg><span>GitHub</span></a>
+    <a class="get" href="/download">Download for Mac</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Run all your Claude and ChatGPT<br> accounts at the same time</h1>
+    <p class="lead">One suitcase for work, one for personal stuff, and as many more as you want.</p>
+    <div class="buttons">
+      <a class="button main" href="/download"><svg aria-hidden="true"><use href="#down"/></svg>Download for Mac</a>
+      <a class="button" href="https://github.com/gianfrancopiana/agent-suitcase"><svg aria-hidden="true"><use href="#github"/></svg>View on GitHub</a>
+    </div>
+    <p class="note">Completely free. Open&nbsp;source. macOS&nbsp;14 or later.</p>
+    <div class="stage">
+      <div role="img" aria-label="A Mac desktop, half night and half day. Four apps run a task at the same time: Claude and ChatGPT for personal, and Claude and ChatGPT for work.">
+        <div class="win win-1 dark front">
+          <div class="bar"><span class="dots"><i></i><i></i><i></i></span><p class="app"><span class="icon"><img src="img/claude.webp" width="256" height="256" alt=""></span>Claude <span class="tag">personal</span></p></div>
+          <div class="talk"><p class="ask">Plan a weekend in Kyoto</p><p class="busy"><svg class="spin" aria-hidden="true"><use href="#busy"/></svg><span class="steps"><span>Mapping a walking route…</span><span>Finding a quiet temple…</span><span>Checking the trains…</span></span></p></div>
+        </div>
+        <div class="win win-3 dark">
+          <div class="bar"><span class="dots"><i></i><i></i><i></i></span><p class="app"><span class="icon"><img src="img/chatgpt.webp" width="256" height="256" alt=""></span>ChatGPT <span class="tag">personal</span></p></div>
+          <div class="talk"><p class="ask">Help me use up zucchini</p><p class="busy"><svg class="spin" aria-hidden="true"><use href="#busy"/></svg><span class="steps"><span>Picking a pasta recipe…</span><span>Writing a shopping list…</span><span>Timing each step…</span></span></p></div>
+        </div>
+        <div class="win win-2">
+          <div class="bar"><span class="dots"><i></i><i></i><i></i></span><p class="app"><span class="icon"><img src="img/chatgpt.webp" width="256" height="256" alt=""></span>ChatGPT <span class="tag">work</span></p></div>
+          <div class="talk"><p class="ask">Summarize the team call</p><p class="busy"><svg class="spin" aria-hidden="true"><use href="#busy"/></svg><span class="steps"><span>Listing next steps…</span><span>Finding the decisions…</span><span>Writing the summary…</span></span></p></div>
+        </div>
+        <div class="win win-4">
+          <div class="bar"><span class="dots"><i></i><i></i><i></i></span><p class="app"><span class="icon"><img src="img/claude.webp" width="256" height="256" alt=""></span>Claude <span class="tag">work</span></p></div>
+          <div class="talk"><p class="ask">Prepare Friday’s release</p><p class="busy"><svg class="spin" aria-hidden="true"><use href="#busy"/></svg><span class="steps"><span>Writing release notes…</span><span>Checking the open items…</span><span>Sorting the changes…</span></span></p></div>
+        </div>
+      </div>
+      <div class="dock">
+        <button type="button" data-win="win-1" aria-pressed="true"><span class="icon"><img src="img/claude.webp" width="256" height="256" alt=""></span><span class="name">Claude Personal</span></button>
+        <button type="button" data-win="win-3" aria-pressed="false"><span class="icon"><img src="img/chatgpt.webp" width="256" height="256" alt=""></span><span class="name">ChatGPT Personal</span></button>
+        <button type="button" data-win="win-2" aria-pressed="false"><span class="icon"><img src="img/chatgpt.webp" width="256" height="256" alt=""></span><span class="name">ChatGPT Work</span></button>
+        <button type="button" data-win="win-4" aria-pressed="false"><span class="icon"><img src="img/claude.webp" width="256" height="256" alt=""></span><span class="name">Claude Work</span></button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>What is a suitcase?</h2>
+    <p class="lead">A place for one Claude account, one ChatGPT account, or both. The apps you have now don’t change.</p>
+    <ul class="cases" data-show>
+      <li><span class="case dark"><span class="apps"><span class="icon"><img src="img/claude.webp" width="256" height="256" alt="Claude"></span><span class="icon"><img src="img/chatgpt.webp" width="256" height="256" alt="ChatGPT"></span></span></span><span class="tag">personal</span></li>
+      <li><span class="case"><span class="apps"><span class="icon"><img src="img/claude.webp" width="256" height="256" alt="Claude"></span><span class="icon"><img src="img/chatgpt.webp" width="256" height="256" alt="ChatGPT"></span></span></span><span class="tag">work</span></li>
+      <li><span class="case"><span class="apps"><span class="icon"><img src="img/claude.webp" width="256" height="256" alt="Claude"></span></span></span><span class="tag">client a</span></li>
+      <li><span class="case"><span class="apps"><span class="icon"><img src="img/chatgpt.webp" width="256" height="256" alt="ChatGPT"></span></span></span><span class="tag">client b</span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Why not just switch accounts?</h2>
+    <p class="lead">A switcher shows you one account at a time. With suitcases, you use them side by side.</p>
+    <ul class="gains">
+      <li>
+        <div class="shot tasks" data-show aria-hidden="true">
+          <div class="card"><p class="app"><span class="icon"><img src="img/chatgpt.webp" width="256" height="256" alt=""></span>ChatGPT <span class="tag">work</span></p><p class="busy"><svg class="spin" aria-hidden="true"><use href="#busy"/></svg>Drafting the report…</p></div>
+          <div class="card dark"><p class="app"><span class="icon"><img src="img/chatgpt.webp" width="256" height="256" alt=""></span>ChatGPT <span class="tag">personal</span></p><p class="field"><span class="typed">Plan a trip to Kyoto</span><i class="caret"></i></p></div>
+        </div>
+        <h3>Do two things at once</h3>
+        <p>Start a long task in one account, and use the other while it runs.</p>
+      </li>
+      <li>
+        <div class="shot pair" data-show aria-hidden="true">
+          <div class="card chats dark"><p class="app"><span class="icon"><img src="img/claude.webp" width="256" height="256" alt=""></span><span class="tag">personal</span></p><p>Pasta recipes</p><p>Kyoto trip</p><p>Gift for Mom</p><p>Bike repair</p></div>
+          <div class="card chats"><p class="app"><span class="icon"><img src="img/claude.webp" width="256" height="256" alt=""></span><span class="tag">work</span></p><p>Team call</p><p>Q1 budget</p><p>Hiring plan</p><p>Release notes</p></div>
+        </div>
+        <h3>Keep your work chats separate</h3>
+        <p>Each account has its own chats, memory and settings.</p>
+      </li>
+      <li>
+        <div class="shot stack" data-show aria-hidden="true">
+          <div class="card row dark"><p class="app"><span class="icon"><img src="img/chatgpt.webp" width="256" height="256" alt=""></span>ChatGPT <span class="tag">personal</span></p><p class="ok"><svg aria-hidden="true"><use href="#check"/></svg>Signed in</p></div>
+          <div class="card row"><p class="app"><span class="icon"><img src="img/chatgpt.webp" width="256" height="256" alt=""></span>ChatGPT <span class="tag">work</span></p><p class="ok"><svg aria-hidden="true"><use href="#check"/></svg>Signed in</p></div>
+          <div class="card row dark"><p class="app"><span class="icon"><img src="img/claude.webp" width="256" height="256" alt=""></span>Claude <span class="tag">personal</span></p><p class="ok"><svg aria-hidden="true"><use href="#check"/></svg>Signed in</p></div>
+          <div class="card row"><p class="app"><span class="icon"><img src="img/claude.webp" width="256" height="256" alt=""></span>Claude <span class="tag">work</span></p><p class="ok"><svg aria-hidden="true"><use href="#check"/></svg>Signed in</p></div>
+        </div>
+        <h3>Open any account from the Dock</h3>
+        <p>Each account has its own app, and you stay signed in.</p>
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Can’t my agent set this up?</h2>
+    <p class="lead">It can. Agent Suitcase also looks after it from then on, so you don’t have to.</p>
+    <div class="care">
+      <div class="shot login" data-show aria-hidden="true">
+        <div class="card">
+          <span class="mark"><svg><use href="#logo"/></svg></span>
+          <p class="question">Which Claude app gets this login?</p>
+          <p>Select the app in which you started the login.</p>
+          <p class="choice">Work</p>
+          <p class="choice">Personal</p>
+          <p class="choice">Cancel</p>
+        </div>
+      </div>
+      <ul>
+        <li><h3>Set up in three short steps</h3><p>Do it in the app, or copy a prompt and let your agent do it.</p></li>
+        <li><h3>Sign in to the right app</h3><p>With two Claude apps open, a login can go to the wrong one. Agent Suitcase asks which one you want.</p></li>
+        <li><h3>Get the right account after a restart</h3><p>Your Mac can reopen an app with the wrong account. Agent Suitcase notices, and opens the right one.</p></li>
+        <li><h3>Keep every app up to date</h3><p>When Claude or ChatGPT updates, your other apps update the next time you open them.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="last">
+    <h2>Free and open source</h2>
+    <p class="lead">There’s no paid version, and you can read the code on GitHub.</p>
+    <div class="buttons">
+      <a class="button main" href="/download"><svg aria-hidden="true"><use href="#down"/></svg>Download for Mac</a>
+      <a class="button" href="https://github.com/gianfrancopiana/agent-suitcase"><svg aria-hidden="true"><use href="#github"/></svg>View on GitHub</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Unofficial. Not affiliated with Anthropic or OpenAI. A second ChatGPT needs the ChatGPT app with Codex, and an update could stop it. Accounts are separate, but this is not a security barrier. Don’t share accounts or bypass usage limits.</p>
+</footer>
+</body>
+</html>

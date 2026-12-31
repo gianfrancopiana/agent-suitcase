@@ -1,0 +1,81 @@
+# Each push to main that changes the app makes a new release with a notarized disk image.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    # `*.md` is only for the root. The app contains Sources/SuitcaseKit/Resources/SKILL.md.
+    paths-ignore: ["*.md", LICENSE, "site/**"]
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 75
+    permissions:
+      contents: write
+    env:
+      VERSION: 0.1.${{ github.run_number }}
+      HAS_CERTIFICATE: ${{ secrets.DEVELOPER_ID_CERTIFICATE != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: swift test
+
+      - name: Explain why there is no release
+        if: env.HAS_CERTIFICATE == 'false'
+        run: echo "::warning::The secrets for the signature are missing, so this run does not publish. See RELEASING.md."
+
+      - name: Get the certificate and the notary key
+        if: env.HAS_CERTIFICATE == 'true'
+        env:
+          CERTIFICATE: ${{ secrets.DEVELOPER_ID_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
+          KEY: ${{ secrets.NOTARY_KEY }}
+        run: |
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          base64 --decode <<< "$CERTIFICATE" > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/notary.p8"
+          echo "IDENTITY=Developer ID Application" >> "$GITHUB_ENV"
+          echo "NOTARY_KEY=$RUNNER_TEMP/notary.p8" >> "$GITHUB_ENV"
+
+      - name: Build the disk image
+        env:
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+        run: Scripts/build-dmg.sh
+
+      - name: Build the update list
+        if: env.HAS_CERTIFICATE == 'true'
+        env:
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
+        run: Scripts/build-appcast.sh
+
+      - name: Publish
+        if: env.HAS_CERTIFICATE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # A new try of an old run must not replace a newer download.
+          newest=$(gh release list --limit 1 --json tagName --jq '.[].tagName')
+          if [[ -n "$newest" && "${newest##*.}" -ge "$GITHUB_RUN_NUMBER" ]]; then
+            echo "::error::The release $newest is newer than $VERSION."
+            exit 1
+          fi
+          gh release create "v$VERSION" build/Agent-Suitcase.dmg build/updates/appcast.xml \
+            --target "$GITHUB_SHA" --title "Agent Suitcase $VERSION" --generate-notes
