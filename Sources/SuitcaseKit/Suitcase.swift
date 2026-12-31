@@ -61,6 +61,11 @@ public struct Instance: Codable, Equatable, Sendable {
     return URL(filePath: path).deletingPathExtension().lastPathComponent
   }
 
+  /// The app that the Dock needs. The Dock shows a launcher and the app that it opens as two icons.
+  /// The original app opens the correct data without its launcher, so it needs only one.
+  /// Nil if there is no launcher, because the user already has the original app.
+  public var dockApp: String? { launcher.map { isDefault ? app ?? $0 : $0 } }
+
   /// If nobody opened this app yet, so that it has no login. An app makes its data at its first
   /// start.
   public var isUnopened: Bool {
@@ -166,6 +171,15 @@ public struct Instance: Codable, Equatable, Sendable {
     guard let app, command.hasPrefix(app + "/Contents/MacOS/") else { return false }
     return DataFlag.selects(desktopData, in: command)
       || isDefault && !DataFlag.isPresent(in: command)
+  }
+
+  /// True if Claude Code uses its default folder here, as it does without a launcher of this tool.
+  /// The default instance uses the same folder. A link to it does not count, because Claude Code
+  /// selects the login by the text of the path.
+  public func sharesCodeData(_ locations: Locations) -> Bool {
+    kind == .claude && !isDefault
+      && codeData.map { URL(filePath: $0).standardizedFileURL.path }
+        == locations.defaultCodeData(.claude).standardizedFileURL.path
   }
 
   public var dataFolders: [String] { [desktopData, codeData].compactMap(\.self) }

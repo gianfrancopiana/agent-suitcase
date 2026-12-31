@@ -285,12 +285,16 @@ public struct Editor {
     }
     let doctor = Doctor(registry: registry, locations: locations, probe: probe)
     for instance in instances {
-      if try doctor.isInUse(instance) { throw EditError.isOpen(suitcase.label) }
-      if deleteData, try hasOpenSession(instance) {
+      try doctor.refuseInUse(instance, of: suitcase)
+      if deleteData, !instance.sharesCodeData(locations), try hasOpenSession(instance) {
         throw EditError.hasSession(suitcase.label, instance.kind)
       }
     }
-    let data = instances.flatMap(\.dataFolders)
+    // Each Claude app without its own folder uses the default one, so it never goes to the Trash.
+    let sharesCode = instances.contains { $0.sharesCodeData(locations) }
+    let data = instances.flatMap {
+      $0.sharesCodeData(locations) ? [$0.desktopData] : $0.dataFolders
+    }
     let apps = instances.flatMap { [$0.launcher, ownApp($0)?.path].compactMap(\.self) }
     let items = (apps + (deleteData ? data : [])).filter { files.fileExists(atPath: $0) }
     for item in items { try refuseShared(item, by: suitcase, instances, in: registry) }
@@ -306,7 +310,12 @@ public struct Editor {
         ? "Remove \(suitcase.label) from the registry."
         : "Remove \(instances.map(\.kind.name).joined()) from \(suitcase.label) in the registry.")
     if deleteData {
-      let setup = instances.compactMap(\.setup).first
+      let setup = sharesCode ? nil : instances.compactMap(\.setup).first
+      if sharesCode {
+        changes.append(
+          "Keep \(locations.display(locations.defaultCodeData(.claude).path)), because it is the default folder of Claude Code."
+        )
+      }
       // Claude Code uses this file only if the Keychain refuses the login.
       if let file = setup?.folder.appending(path: ".credentials.json"),
         !files.fileExists(atPath: file.path)
@@ -320,12 +329,32 @@ public struct Editor {
         }
       }
     } else {
-      changes += data.map { "Keep \(locations.display($0))." }
+      changes += instances.flatMap(\.dataFolders).map { "Keep \(locations.display($0))." }
+    }
+    // A copy writes its own path in these files when it starts. After the removal, that path is wrong.
+    let original = locations.original(.claude)
+    let copies = instances.filter { $0.kind == .claude }.compactMap(ownApp)
+    let browserLinks = BrowserLink.all(locations).compactMap { link in
+      copies.lazy.compactMap { link.replacement(for: $0, original: original) }.first
+        .map { (link: link, program: $0) }
+    }
+    for item in browserLinks {
+      changes.append(
+        "Connect the Claude extension of \(item.link.browser) to \(locations.display(original.path)).")
+    }
+    for path in blockers(of: suitcase, instances, except: items) {
+      changes.append(
+        "Leave \(locations.display(path)). To add \(suitcase.label) again, move it first.")
+    }
+    var remaining = registry
+    if isEmpty { remaining.suitcases.remove(at: index) } else { remaining.suitcases[index] = rest }
+    if WatchItem(locations: locations, actions: actions).isUnused(in: remaining) {
+      changes.append("Stop the watch, because no app copy needs it then.")
     }
     if let agreed, agreed != changes { throw EditError.changed(suitcase.label) }
     if dryRun { return changes }
 
-    if isEmpty { registry.suitcases.remove(at: index) } else { registry.suitcases[index] = rest }
+    registry = remaining
     for instance in instances { registry.forget(instance) }
     if !deleteData {
       // An earlier record can have this ID, but a different account.
@@ -342,11 +371,68 @@ public struct Editor {
       registry.removed = (registry.removed ?? []) + [record]
     }
     try discard(items.map { URL(filePath: $0) }) { try registry.save(to: locations.registry) }
+    // The suitcase is already removed, and Claude writes the file again at its next start.
+    for item in browserLinks { try? item.link.change(to: item.program) }
     if !deleteData, let folder = instances.compactMap(\.setup).first?.folder {
       // The suitcase is already removed. A link that stays does no damage.
       try? SkillInstaller(registry: registry, locations: locations).unlink(folder: folder)
     }
     return changes
+  }
+
+  /// The items that would stop `add` with the same name, for example a launcher from another tool.
+  private func blockers(of suitcase: Suitcase, _ instances: [Instance], except items: [String])
+    -> [String]
+  {
+    instances.flatMap { instance in
+      let copies = locations.appCopies(instance.kind)
+      return [
+        locations.launcher(instance.kind, suitcase.label),
+        copies.appending(path: "\(instance.kind.name) \(suitcase.label).app"),
+      ].filter { place in
+        Target(place) != .absent && !items.contains { PathWalk.isSame($0, place.path) }
+      }.map(\.path)
+    }
+  }
+
+  // MARK: - Forget
+
+  /// Takes a suitcase from `adopt` out of the registry. The apps and the data stay as they are.
+  public func forget(_ name: String, dryRun: Bool = false) throws -> [String] {
+    try Registry.withLock(on: locations.registry, unless: dryRun) {
+      var registry = try Registry.load(from: locations.registry)
+      let index = try registry.index(of: name)
+      let suitcase = registry.suitcases.remove(at: index)
+      // Without the registry, nothing would keep these apps on the correct account.
+      let isOwn = suitcase.instances.contains { instance in
+        instance.launcher.map { LaunchPlan(info: LaunchPlan.info(of: URL(filePath: $0))) != nil }
+          == true
+      }
+      if isOwn {
+        throw Failure(
+          "This tool made an app of \(suitcase.label). Run `suitcase remove \(suitcase.id)`, which keeps the data."
+        )
+      }
+      if suitcase.claude?.isDefault == true,
+        let other = registry.suitcases.first(where: { $0.claude != nil })
+      {
+        throw Failure(
+          "\(other.label) needs the default suitcase. Remove or forget \(other.label) first.")
+      }
+      var changes = [
+        "Remove \(suitcase.label) from the registry. Its apps, launchers, and data stay as they are."
+      ]
+      if WatchItem(locations: locations, actions: actions).isUnused(in: registry) {
+        changes.append("Stop the watch, because no app copy needs it then.")
+      }
+      if dryRun { return changes }
+      try registry.save(to: locations.registry)
+      if let folder = suitcase.claude?.setup?.folder {
+        // The suitcase is already out of the registry. A link that stays does no damage.
+        try? SkillInstaller(registry: registry, locations: locations).unlink(folder: folder)
+      }
+      return changes
+    }
   }
 
   /// True if the agent runs in the terminal with the folder of this instance.
@@ -538,6 +624,8 @@ public enum EditError: Error, Equatable, CustomStringConvertible {
   /// `removable` is another app in the suitcase that is not the default one.
   case isDefault(String, AgentApp, removable: AgentApp?)
   case isOpen(String)
+  /// The app is closed, but this program from its copy runs.
+  case hasHelper(String, String)
   case hasSession(String, AgentApp)
   case isShared(String)
   /// A link in another suitcase leads to the data.
@@ -567,6 +655,11 @@ public enum EditError: Error, Equatable, CustomStringConvertible {
       "\(label) holds the default \(app.name) app. The tool cannot remove it."
         + (removable.map { " To remove only \($0.name), add `--app \($0.rawValue)`." } ?? "")
     case .isOpen(let label): "\(label) is open. Quit it, then try again."
+    case .hasHelper(let label, let program):
+      "\(label) is closed, but `\(program)` from its app still runs. "
+        + (program == "chrome-native-host"
+          ? "A browser with the Claude extension started it. Quit the browser, then try again."
+          : "Quit the program that uses it, then try again.")
     case .hasSession(let label, let app):
       "\(app.agentName) is open in \(label). End each session, then try again."
     case .isShared(let path): "Another suitcase also uses \(path). Nothing changed."

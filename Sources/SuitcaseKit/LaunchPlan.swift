@@ -44,8 +44,18 @@ struct LaunchPlan: Equatable {
   }
 
   var arguments: [String] { [DataFlag.name + desktopData] }
-  var environment: [String: String] {
-    kind.environment(desktopData: desktopData, codeData: codeData)
+  var environment: [String: String] { environment(in: .current()) }
+
+  func environment(in locations: Locations) -> [String: String] {
+    var values = kind.environment(desktopData: desktopData, codeData: codeData)
+    // With the variable, Claude Code uses a different login and state file, even for this folder.
+    if instance.sharesCodeData(locations) { values[kind.codeVariable] = nil }
+    return values
+  }
+
+  private var instance: Instance {
+    Instance(
+      kind, isDefault: false, app: app, launcher: nil, desktopData: desktopData, codeData: codeData)
   }
 
   func copy(_ probe: SystemProbe) -> AppCopy {
@@ -85,8 +95,6 @@ struct LaunchPlan: Equatable {
 
   /// The user can open the launcher directly, so it makes the same check as `suitcase open`.
   func checkLogin(in registry: Registry, _ locations: Locations) throws {
-    let instance = Instance(
-      kind, isDefault: false, app: app, launcher: nil, desktopData: desktopData, codeData: codeData)
     // `adopt` can give the suitcase a new ID, so the folder identifies it.
     let suitcase =
       registry.suitcases.first { $0[kind]?.desktopData == desktopData }

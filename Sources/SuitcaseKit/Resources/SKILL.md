@@ -45,6 +45,7 @@ For the exact options, run `suitcase <command> --help`.
 | Update old launchers or make a deleted one again, if `doctor` reports it | `suitcase refresh --dry-run`, then `suitcase refresh` |
 | Keep the correct data after a restart, or send each login to the correct Claude app | `suitcase watch on --dry-run`, then `suitcase watch on` |
 | Remove a suitcase and keep its data | `suitcase remove work --dry-run`, then `suitcase remove work --yes` |
+| Undo `suitcase adopt` for a suitcase, without a change to its apps or data | `suitcase forget work --dry-run`, then `suitcase forget work` |
 | Remove one app from a suitcase | `suitcase remove work --app chatgpt --dry-run`, then with `--yes` |
 
 To change the icon of one app only, add `--app claude` or `--app chatgpt` to `suitcase icon`.
@@ -78,5 +79,6 @@ The user must sign in. You cannot do it for them. Tell the user to do these step
 - Sharing is a choice. A different CLAUDE.md or different settings in each suitcase is normal. Do not suggest that the user must share.
 - If `doctor` says that files differ, show the difference and ask which version to keep. Do not choose for the user.
 - The `separate` rule does not remove a link. If `doctor` says "Still linked", tell the user. Replace the link with a copy only if they agree.
+- If a dry run or `doctor` says that a suitcase cannot open conversations, stop and tell the user before you change something.
 - Do not read, copy or move login tokens between suitcases.
 - Do not switch accounts to get around a usage limit.

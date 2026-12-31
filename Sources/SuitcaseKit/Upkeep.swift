@@ -36,10 +36,13 @@ public struct Upkeep {
       .state(try probe.commandLines(), build: program.flatMap(BuildID.init))
   }
 
-  /// The original apps that the registry does not know completely. A new suitcase for each other
-  /// data folder would bring back the ones that the user removed.
+  /// The known apps and the original ones, if the registry does not know them completely. A new
+  /// suitcase for each other data folder would bring back the ones that the user removed.
   public func originals(_ registry: Registry) -> Adoption {
-    let found = Discovery(locations: locations).find().filter(\.instance.isDefault)
+    let known = registry.suitcases.flatMap(\.instances).map(\.desktopData)
+    let found = Discovery(locations: locations).find().filter {
+      $0.instance.isDefault || known.contains($0.instance.desktopData)
+    }
     return Adoption(found: found, registry: registry)
   }
 

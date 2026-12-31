@@ -29,6 +29,11 @@ public struct TerminalSession {
     guard let path = instance.codeData ?? (instance.isDefault ? standard : nil) else {
       throw Failure("\(suitcase.label) has no folder for \(kind.agentName). Run `suitcase doctor`.")
     }
+    if instance.sharesCodeData(locations) {
+      throw Failure(
+        "\(suitcase.label) uses the default folder of Claude Code. In the terminal, that folder also has the login of the default account. To use it, run `claude`."
+      )
+    }
     let folder = URL(filePath: path)
     // Nil for the standard folder. Claude Code uses a different login and state file if the
     // variable is set, even to that folder.

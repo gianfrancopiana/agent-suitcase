@@ -7,6 +7,7 @@ enum FinderIcon {
 
   /// Nil removes the custom icon.
   static func set(_ icon: NSImage?, of app: URL) throws {
+    let icon = try icon.map { try IconImage($0).finderImage() }
     let isSet = lock.withLock { NSWorkspace.shared.setIcon(icon, forFile: app.path) }
     if !isSet { throw EditError.cannotSetIcon(app.path) }
   }

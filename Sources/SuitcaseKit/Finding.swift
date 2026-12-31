@@ -59,6 +59,14 @@ public struct Diagnosis: Encodable, Equatable, Sendable {
   public struct AppState: Encodable, Equatable, Sendable {
     public let app: AgentApp
     public let isOpen: Bool
+    /// A program that runs from the app copy while the app is closed. It blocks a removal.
+    public let helper: String?
+
+    init(app: AgentApp, isOpen: Bool, helper: String? = nil) {
+      self.app = app
+      self.isOpen = isOpen
+      self.helper = helper
+    }
   }
 
   public let apps: [AppState]
@@ -78,7 +86,8 @@ public struct Diagnosis: Encodable, Equatable, Sendable {
   public var states: [String] {
     let isOnlyClaude = apps.map(\.app) == [.claude]
     return apps.map { state in
-      let text = state.isOpen ? "open" : "closed"
+      let text =
+        state.isOpen ? "open" : "closed" + (state.helper.map { " (\($0) runs)" } ?? "")
       return isOnlyClaude ? text : "\(state.app.name) \(text)"
     }
   }

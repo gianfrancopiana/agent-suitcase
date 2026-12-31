@@ -29,38 +29,61 @@ public struct Doctor {
     let build = program.flatMap(BuildID.init)
     let watch = WatchItem(locations: locations).state(commands, build: build)
     return selected.map { suitcase in
-      let findings = suitcase.instances.flatMap { instance in
-        (folders(suitcase, instance) + launcherProgram(instance, build)
-          + app(suitcase, instance, commands: commands, signed: signed, watch: watch)
-          + separation(suitcase, instance, all: id != nil, chats: chats) + setup(suitcase, instance))
-          .map {
-            var finding = $0
-            finding.app = instance.kind
-            return finding
-          }
+      let findings = suitcase.instances.flatMap { instance -> [Finding] in
+        var found = folders(suitcase, instance) + launcherProgram(instance, build)
+        found += app(suitcase, instance, commands: commands, signed: signed, watch: watch)
+        found += separation(suitcase, instance, all: id != nil, chats: chats)
+        found += setup(suitcase, instance)
+        found += conversations(suitcase, instance)
+        found += browserLinks(instance)
+        return found.map {
+          var finding = $0
+          finding.app = instance.kind
+          return finding
+        }
       }
       return Diagnosis(
         id: suitcase.id, label: suitcase.label,
         apps: suitcase.instances.map { instance in
-          .init(
-            app: instance.kind, isOpen: commands.contains { instance.isMainProcess($0) })
+          let isOpen = commands.contains { instance.isMainProcess($0) }
+          return .init(
+            app: instance.kind, isOpen: isOpen, helper: isOpen ? nil : helper(of: instance, commands))
         },
         findings: findings + skill(suitcase))
     }
   }
 
-  /// True if a process runs from the app copy, or uses the data of the suitcase.
-  func isInUse(_ instance: Instance) throws -> Bool {
-    let standard = locations.original(instance.kind).path
-    return try probe.commandLines().contains { command in
-      if let app = instance.app, app != standard, command.hasPrefix(app + "/") {
-        return true
-      }
-      // The apps also start helper programs from their data folders.
-      // ChatGPT also uses the folder of Codex for them.
-      let folders = instance.kind == .claude ? [instance.desktopData] : instance.dataFolders
-      return folders.contains { command.hasPrefix($0 + "/") } || uses(command, instance)
+  /// Throws if a process runs from the app copy, or uses the data of the suitcase.
+  func refuseInUse(_ instance: Instance, of suitcase: Suitcase) throws {
+    let commands = try probe.commandLines()
+    guard commands.contains(where: { isUsed($0, by: instance) }) else { return }
+    if let helper = helper(of: instance, commands) {
+      throw EditError.hasHelper(suitcase.label, helper)
     }
+    throw EditError.isOpen(suitcase.label)
+  }
+
+  private func isUsed(_ command: String, by instance: Instance) -> Bool {
+    if let app = instance.app, app != locations.original(instance.kind).path,
+      command.hasPrefix(app + "/")
+    {
+      return true
+    }
+    // The apps also start helper programs from their data folders.
+    // ChatGPT also uses the folder of Codex for them.
+    let folders = instance.kind == .claude ? [instance.desktopData] : instance.dataFolders
+    return folders.contains { command.hasPrefix($0 + "/") } || uses(command, instance)
+  }
+
+  /// The program that still runs from the app copy while the app is closed. A browser with the Claude
+  /// extension starts one, and keeps it open. Nil if the app itself or its data is in use.
+  private func helper(of instance: Instance, _ commands: [String]) -> String? {
+    guard instance.hasAppCopy(locations), let app = instance.app else { return nil }
+    let folder = app + "/Contents/Helpers/"
+    let used = commands.filter { isUsed($0, by: instance) }
+    guard let first = used.first, used.allSatisfy({ $0.hasPrefix(folder) }) else { return nil }
+    return first.dropFirst(folder.count).split(whereSeparator: { " /".contains($0) }).first
+      .map(String.init)
   }
 
   /// True if another instance runs from the same app. macOS would show that one.
@@ -98,9 +121,14 @@ public struct Doctor {
         Finding(
           .problem, Finding.codeData,
           "No folder is registered. \(instance.kind.agentName) possibly uses the folder of another suitcase.",
-          advice: "Add `codeData` to \(locations.display(locations.registry.path))."))
+          advice: instance.isDefault ? "Run `suitcase adopt`." : addAgain(suitcase)))
     }
     return findings
+  }
+
+  /// `add` finds the folder that has the conversations.
+  private func addAgain(_ suitcase: Suitcase) -> String {
+    "Remove \(suitcase.label), which keeps its data. Then add it again with the same name. In the terminal, use `suitcase remove` and `suitcase add --reuse-data`."
   }
 
   /// `refresh` makes the launcher again, or removes it from the registry.
@@ -328,14 +356,22 @@ public struct Doctor {
       if share(\.codeData) {
         // `borrowedLogins` reports this for ChatGPT.
         if instance.kind == .claude {
+          // That is how each Claude app works without this tool, so nothing is broken.
+          let isUsual = instance.sharesCodeData(locations) || otherInstance.sharesCodeData(locations)
           findings.append(
-            Finding(.problem, Finding.codeData, "\(other.label) uses the same folder."))
+            isUsual
+              ? Finding(
+                .notice, Finding.codeData,
+                "\(other.label) uses the same Claude Code folder, so both have the same memory, settings, and skills."
+              ) : Finding(.problem, Finding.codeData, "\(other.label) uses the same folder."))
         }
       } else if sharesChats(with: otherInstance) {
         findings.append(
           Finding(.problem, "Memory", "\(other.label) uses the same folder for chats and memory."))
       }
-      if let account = instance.setup?.account, account == otherInstance.setup?.account {
+      if !share(\.codeData), let account = instance.setup?.account,
+        account == otherInstance.setup?.account
+      {
         findings.append(
           Finding(
             .problem, "Account", "Claude Code uses the same account as \(other.label).",
@@ -391,6 +427,42 @@ public struct Doctor {
     }
   }
 
+  // MARK: - Conversations
+
+  /// The app lists a conversation also if its messages are in a different folder of Claude Code. Then
+  /// it cannot open the conversation.
+  private func conversations(_ suitcase: Suitcase, _ instance: Instance) -> [Finding] {
+    guard instance.kind == .claude, !instance.isDefault, let folder = instance.codeData else {
+      return []
+    }
+    let sessions = ClaudeSessions(desktopData: instance.desktopData)
+    let standard = locations.defaultCodeData(.claude).path
+    // Then `add` selects the default folder.
+    let isRepairable =
+      !instance.sharesCodeData(locations) && sessions.belong(to: standard, not: folder)
+    return sessions.lost(from: folder, locations).map { place, count in
+      Finding(
+        isRepairable && place == standard ? .problem : .notice, "Conversations",
+        "Claude cannot open \(count.conversations), because the messages are in \(locations.display(place)).",
+        advice: isRepairable && place == standard
+          ? addAgain(suitcase)
+          : "To open them, copy their files to `projects` in \(locations.display(folder)).")
+    }
+  }
+
+  /// The default app reports these files, because no suitcase owns them.
+  private func browserLinks(_ instance: Instance) -> [Finding] {
+    guard instance.kind == .claude, instance.isDefault else { return [] }
+    return BrowserLink.all(locations).filter {
+      Target.isConfirmedMissing(URL(filePath: $0.program))
+    }.map {
+      Finding(
+        .notice, BrowserLink.subject,
+        "\($0.browser) cannot connect its Claude extension, because \(locations.display($0.program)) does not exist.",
+        advice: "Quit Claude, then open it again.")
+    }
+  }
+
   // MARK: - Setup
 
   private func setup(_ suitcase: Suitcase, _ instance: Instance) -> [Finding] {
@@ -414,7 +486,7 @@ public struct Doctor {
       $0.id != suitcase.id
         && $0.claude?.setup.map { PathWalk.isSame($0.folder.path, profile.folder.path) } == true
     }
-    if isSharedFolder { return findings }
+    if isSharedFolder, !instance.isDefault { return findings }
     let standard = suitcases.first { $0.claude?.isDefault == true && $0.id != suitcase.id }
     let source = standard?.claude?.existingSetup
     if source == nil && !instance.isDefault && !instance.items(.shared).isEmpty {

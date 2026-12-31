@@ -48,10 +48,12 @@ public struct WatchItem {
 
   /// True if the item is installed, but no app copy needs it.
   public var isUnused: Bool {
-    guard files.fileExists(atPath: propertyList.path),
-      let registry = try? Registry.load(from: locations.registry)
-    else { return false }
-    return !Self.isNecessary(for: registry)
+    guard let registry = try? Registry.load(from: locations.registry) else { return false }
+    return isUnused(in: registry)
+  }
+
+  func isUnused(in registry: Registry) -> Bool {
+    files.fileExists(atPath: propertyList.path) && !Self.isNecessary(for: registry)
   }
 
   /// Only an app copy can start with the wrong data.

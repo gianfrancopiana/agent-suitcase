@@ -41,16 +41,19 @@ struct Skill: ParsableCommand {
     static let configuration = CommandConfiguration(
       abstract: "Remove the skill and its links.")
 
+    @OptionGroup var dryRun: DryRun
+
     func run() throws {
       let locations = Locations.current()
       let removed = try SkillInstaller(
         registry: Registry.load(from: locations.registry), locations: locations
-      ).uninstall()
+      ).uninstall(dryRun: dryRun.isOn)
       print(
         removed.isEmpty
           ? "No link to remove."
-          : removed.map { "Removed \(locations.display($0))" }.joined(
+          : removed.map { "\(dryRun.isOn ? "Remove" : "Removed") \(locations.display($0))" }.joined(
             separator: "\n"))
+      if dryRun.isOn { note("Dry run. Nothing changed.") }
     }
   }
 

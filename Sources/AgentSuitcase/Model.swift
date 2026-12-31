@@ -181,20 +181,21 @@ final class Model {
   /// The paths of the apps that stay in the Dock of the user. Nil if they are not known.
   private var docked: Set<String>?
 
-  /// If the Dock has all launchers of the suitcase. Nil if it is not known.
+  /// If the Dock has all apps of the suitcase. Nil if it is not known.
   func isInDock(_ id: String) -> Bool? {
     docked.map { paths in
-      launchers(id).allSatisfy { paths.contains($0.standardizedFileURL.path) }
+      (suitcase(id)?.instances ?? []).allSatisfy { instance in
+        // The user can also have the launcher of an original app there.
+        let places = [instance.dockApp, instance.launcher].compactMap(\.self)
+        return places.isEmpty
+          || places.contains { paths.contains(URL(filePath: $0).standardizedFileURL.path) }
+      }
     }
   }
 
   func addToDock(_ id: String) {
-    let launchers = launchers(id)
-    perform { try DockEditor(locations: $0).add(launchers) }
-  }
-
-  private func launchers(_ id: String) -> [URL] {
-    suitcase(id)?.instances.compactMap(\.launcher).map { URL(filePath: $0) } ?? []
+    let apps = suitcase(id)?.instances.compactMap(\.dockApp).map { URL(filePath: $0) } ?? []
+    perform { try DockEditor(locations: $0).add(apps) }
   }
 
   func open(_ id: String, _ app: AgentApp) {

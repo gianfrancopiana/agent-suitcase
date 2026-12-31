@@ -170,7 +170,32 @@ struct Remove: ParsableCommand {
     let watch = WatchItem(locations: .current())
     if watch.isUnused {
       _ = try watch.turnOff()
-      note("Removed the watch, because no app copy needs it now.")
     }
+  }
+}
+
+struct Forget: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    abstract: "Undo `adopt` for one suitcase.",
+    discussion: """
+      The command takes the suitcase out of the registry. It does not change an app, a launcher, a \
+      login, or data, so `suitcase adopt` can find the suitcase again. For a suitcase that you made \
+      with `suitcase add`, use `suitcase remove`.
+
+      EXAMPLES
+        suitcase forget personal --dry-run
+        suitcase forget personal
+      """)
+
+  @Argument(help: "The ID or label of the suitcase.")
+  var suitcase: String
+
+  @OptionGroup var dryRun: DryRun
+
+  func run() throws {
+    let locations = Locations.current()
+    dryRun.report(try Editor(locations: locations).forget(suitcase, dryRun: dryRun.isOn))
+    let watch = WatchItem(locations: locations)
+    if !dryRun.isOn, watch.isUnused { _ = try watch.turnOff() }
   }
 }

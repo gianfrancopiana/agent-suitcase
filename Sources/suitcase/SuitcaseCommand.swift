@@ -31,6 +31,6 @@ struct SuitcaseCommand: ParsableCommand {
     version: version,
     subcommands: [
       Adopt.self, Add.self, Status.self, Examine.self, Open.self, Run.self, Rename.self, Icon.self,
-      Rule.self, Refresh.self, WatchCommand.self, Remove.self, Skill.self,
+      Rule.self, Refresh.self, WatchCommand.self, Remove.self, Forget.self, Skill.self,
     ])
 }

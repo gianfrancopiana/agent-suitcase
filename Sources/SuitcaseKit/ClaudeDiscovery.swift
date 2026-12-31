@@ -40,10 +40,16 @@ struct ClaudeDiscovery {
 
     var launchers = findLaunchers()
     let original = launchers.first { $0.bundleID == LauncherBundleID.original }
-    let second = launchers.first { $0.bundleID == LauncherBundleID.second }
+    // The user of `claude-launchers` can select a different folder. Then the name finds the data.
+    let hasUsualFolder = folders.contains {
+      profileSuffix($0) == LauncherBundleID.secondSuffix && AgentApp.claude.isDesktopData($0)
+    }
+    let second =
+      hasUsualFolder ? launchers.first { $0.bundleID == LauncherBundleID.second } : nil
     let planned = launchers.filter { $0.plan?.isUsual(.claude, in: locations) == true }
     launchers.removeAll {
-      $0.plan != nil || [LauncherBundleID.original, LauncherBundleID.second].contains($0.bundleID)
+      $0.plan != nil || $0.bundleID == LauncherBundleID.original
+        || $0.bundleID == LauncherBundleID.second && hasUsualFolder
     }
 
     var others: [FoundInstance] = []
@@ -70,9 +76,12 @@ struct ClaudeDiscovery {
       let names = [suffix.lowercased(), suffix].map {
         locations.home.appending(path: ".claude-\($0)")
       }
-      let code = plan?.codeData ?? names.lazy.compactMap(files.existingFolder).first?.path
+      let code =
+        plan?.codeData
+        ?? codeData(
+          of: data, named: names.lazy.compactMap(files.existingFolder).first, launcher: launcher)
       var sharing: [String: SharingRule] = [:]
-      if let defaultCode, let code {
+      if let defaultCode, let code, code != defaultCode.path {
         sharing = Sharing(
           source: ClaudeSetup(folder: defaultCode, isDefault: true),
           profile: ClaudeSetup(folder: URL(filePath: code), isDefault: false)
@@ -99,6 +108,21 @@ struct ClaudeDiscovery {
         desktopData: defaultData.path, codeData: locations.defaultCodeData(.claude).path),
       assumed: guess == nil ? [] : [.launcher])
     return [standard] + others
+  }
+
+  /// The folder of Claude Code for an app that another tool set up. Without the variable for it, each
+  /// Claude app uses the default folder.
+  private func codeData(of data: URL, named: URL?, launcher: App?) -> String? {
+    guard let standard = files.existingFolder(locations.defaultCodeData(.claude)) else {
+      return named?.path
+    }
+    // A folder with the correct name can belong to the terminal only. The conversations show it.
+    if ClaudeSessions(desktopData: data.path).belong(to: standard.path, not: named?.path) {
+      return standard.path
+    }
+    if let named { return named.path }
+    guard let launcher, !contains(AgentApp.claude.codeVariable, in: launcher) else { return nil }
+    return standard.path
   }
 
   /// `Claude-Personal` gives `Personal`. Claude uses the `-3p` folders for its own settings.
@@ -130,17 +154,21 @@ struct ClaudeDiscovery {
   }
 
   private func isLauncher(_ app: App) -> Bool {
-    if app.bundleID?.hasPrefix(AgentApp.claude.makerID) == true { return false }
+    app.bundleID?.hasPrefix(AgentApp.claude.makerID) != true && contains("user-data-dir", in: app)
+  }
+
+  /// True if the program of a launcher contains this text.
+  private func contains(_ text: String, in app: App) -> Bool {
     let contents = app.url.appending(path: "Contents")
     let programs =
       files.visibleContents(of: contents.appending(path: "MacOS"))
       + [contents.appending(path: "Resources/Scripts/main.scpt")]
     // A compiled AppleScript can store its text as UTF-16.
-    let flags = [String.Encoding.utf8, .utf16BigEndian, .utf16LittleEndian]
-      .compactMap { "user-data-dir".data(using: $0) }
+    let texts = [String.Encoding.utf8, .utf16BigEndian, .utf16LittleEndian]
+      .compactMap { text.data(using: $0) }
     return programs.contains { program in
       guard let bytes = try? Data(contentsOf: program, options: .mappedIfSafe) else { return false }
-      return flags.contains { bytes.range(of: $0) != nil }
+      return texts.contains { bytes.range(of: $0) != nil }
     }
   }
 

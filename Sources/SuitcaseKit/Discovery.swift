@@ -85,7 +85,9 @@ extension LaunchPlan {
       && desktop.lastPathComponent.lowercased().hasPrefix("\(kind.name)-".lowercased())
       && PathWalk.isSame(
         desktop.deletingLastPathComponent().path, locations.applicationSupport.path)
-      && code.lastPathComponent.lowercased().hasPrefix(kind.codeFolder + "-")
+      // `remove` never deletes the default folder of Claude Code.
+      && (code.lastPathComponent.lowercased().hasPrefix(kind.codeFolder + "-")
+        || kind == .claude && code.lastPathComponent == kind.codeFolder)
       && PathWalk.isSame(code.deletingLastPathComponent().path, locations.home.path)
   }
 }

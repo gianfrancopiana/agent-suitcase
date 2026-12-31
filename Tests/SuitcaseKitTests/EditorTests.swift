@@ -165,7 +165,7 @@ import Testing
     }
     setup.commands = []
     var registry = try setup.registry()
-    registry.suitcases[1].claude!.codeData = setup.mac.path("home/.claude")
+    registry.suitcases[0].claude!.codeData = setup.mac.path("home/.claude-personal")
     try registry.save(to: setup.mac.locations.registry)
     let before = try setup.mac.snapshot()
     #expect(throws: EditError.self) { try setup.editor.remove("personal", deleteData: true) }

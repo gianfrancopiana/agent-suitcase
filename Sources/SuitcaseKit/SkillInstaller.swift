@@ -170,9 +170,10 @@ public struct SkillInstaller {
   }
 
   /// Removes only the links to the skill of this tool, then the skill.
-  public func uninstall() throws -> [String] {
+  public func uninstall(dryRun: Bool = false) throws -> [String] {
     try checkSource()
-    let linked = places().filter { $0.state == .linked }.compactMap(\.link)
+    // Two suitcases can use the same folder of Claude Code.
+    let linked = Set(places().filter { $0.state == .linked }.compactMap(\.link)).sorted()
     let links = linked.map { URL(filePath: $0) }.filter(files.isLink)
     // Never delete a folder in the place of the file, because the tool did not write it.
     let hasFile = isInstalled && files.existingFolder(file) == nil
@@ -181,6 +182,7 @@ public struct SkillInstaller {
     where !files.isWritableFile(atPath: folder.path) {
       throw Failure("macOS does not let you write to \(folder.path). Nothing changed.")
     }
+    if dryRun { return linked }
     if hasFile { try keepEdits() }
     // The file goes last. Until then, each remaining link works.
     for link in links { try files.removeItem(at: link) }

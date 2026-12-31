@@ -66,7 +66,11 @@ public struct Adoption: Sendable {
         $0[kind].map { PathWalk.isSame($0.desktopData, found.instance.desktopData) } == true
       }
       if let instance = kept?[kind] {
-        found.instance.codeData = instance.codeData
+        // Without a folder in the record, a name alone proves nothing.
+        let standard = defaults.first { $0.kind == kind }?.codeData
+        found.instance.codeData =
+          instance.codeData
+          ?? (kind == .claude && found.instance.codeData == standard ? standard : nil)
         found.instance.sharing = instance.sharing
       }
       if let index = owner(of: found, kept: kept) {
@@ -94,18 +98,31 @@ public struct Adoption: Sendable {
   }
 
   /// The user can install an app, or start an agent for the first time, after the first `adopt`.
+  /// An earlier version also did not find each launcher and folder.
   private mutating func fillMissingPaths(from found: [FoundInstance]) {
+    let standard = found.first { $0.instance.isDefault && $0.instance.kind == .claude }?
+      .instance.codeData
     for index in registry.suitcases.indices {
-      for instance in registry.suitcases[index].instances where instance.isDefault {
+      for instance in registry.suitcases[index].instances {
         guard
           let current = found.first(where: {
-            $0.instance.isDefault && $0.instance.kind == instance.kind
+            $0.instance.isDefault == instance.isDefault && $0.instance.kind == instance.kind
               && $0.instance.desktopData == instance.desktopData
           })?.instance
         else { continue }
         var filled = instance
         filled.app = instance.app ?? current.app
-        filled.codeData = instance.codeData ?? current.codeData
+        // For another instance, a name alone proves nothing. Only the search for conversations and
+        // variables finds the default folder.
+        if instance.isDefault || current.codeData == standard {
+          filled.codeData = instance.codeData ?? current.codeData
+        }
+        // The default app opens without a launcher, so the user decides if it needs one.
+        if !instance.isDefault, instance.launcher == nil, let launcher = current.launcher,
+          !registry.instances.contains(where: { $0.launcher == launcher })
+        {
+          filled.launcher = launcher
+        }
         registry.suitcases[index][instance.kind] = filled
       }
     }

@@ -134,6 +134,11 @@ extension Registry {
       throw RuleError.hasNoClaude(suitcases[index].label)
     }
     if claude.isDefault { throw RuleError.isDefault(suitcases[index].label) }
+    if let standard = standard(.claude), claude.codeData != nil,
+      claude.codeData == standard.claude?.codeData
+    {
+      throw RuleError.sharesFolder(suitcases[index].label, standard.label)
+    }
     if rule == .shared && !item.canLink { throw RuleError.cannotLink(item.name) }
     suitcases[index].claude?.sharing[item.name] = rule
     return item
@@ -147,6 +152,7 @@ public enum RuleError: Error, Equatable, CustomStringConvertible {
   case isDefault(String)
   case hasNoClaude(String)
   case cannotLink(String)
+  case sharesFolder(String, String)
 
   public var description: String {
     switch self {
@@ -160,6 +166,8 @@ public enum RuleError: Error, Equatable, CustomStringConvertible {
       "\(label) is the default suitcase. The others share from it, so set the rule on another suitcase."
     case .hasNoClaude(let label):
       "\(label) has no Claude app. The rules are only for Claude Code."
+    case .sharesFolder(let label, let other):
+      "\(label) and \(other) use the same Claude Code folder, so they have the same items. A rule has no effect."
     case .cannotLink(let item):
       "The tool cannot share \(item), because Claude stores them with other state. Add them in each instance."
     }

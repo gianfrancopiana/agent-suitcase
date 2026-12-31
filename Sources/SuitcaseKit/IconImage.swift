@@ -117,6 +117,20 @@ public struct IconImage: Equatable, @unchecked Sendable {
   /// The icon for a Finder item or a window.
   var nsImage: NSImage { NSImage(cgImage: image, size: CGSize(width: 512, height: 512)) }
 
+  /// The icon with one picture for each size of an icon file. With one large picture only, macOS
+  /// writes a fault report each time that it makes the file.
+  func finderImage() throws -> NSImage {
+    let icon = NSImage(size: CGSize(width: 512, height: 512))
+    for points in [16, 32, 128, 256, 512] {
+      for scale in [1, 2] {
+        let picture = NSBitmapImageRep(cgImage: try Self.resize(image, to: points * scale))
+        picture.size = CGSize(width: points, height: points)
+        icon.addRepresentation(picture)
+      }
+    }
+    return icon
+  }
+
   func icns() throws -> Data {
     let sizes = [16, 32, 128, 256, 512, 1024]
     let data = NSMutableData()

@@ -213,14 +213,25 @@ public struct Creator {
         number += 1
       }
     }
+    // The app shows its earlier conversations only with the folder that has their messages. An app
+    // from another tool can use the default folder of Claude Code.
+    let standardCode = locations.defaultCodeData(.claude)
+    let earlier = kept?[kind]?.codeData ?? code.path
+    let sessions = kind == .claude && reuseData ? ClaudeSessions(desktopData: desktop.path) : nil
+    let sharesCode =
+      sessions != nil && keptInstance?.sharesCodeData(locations) == true
+      || sessions?.belong(to: standardCode.path, not: earlier) == true
+    if sharesCode { code = standardCode }
     try refuseOwned(desktop, except: kept, kind, in: registry)
     let hasDesktop = try holdsData(desktop, of: kind, reuseData: reuseData, isTrusted: kept != nil)
-    try refuseOwned(code, except: kept, kind, in: registry)
+    if !sharesCode { try refuseOwned(code, except: kept, kind, in: registry) }
     // The app can have data before the first start of Claude Code.
     let isUnusedSetup =
       kind == .claude && kind.isDesktopData(desktop) && ClaudeDiscovery.isUnusedSetup(code)
-    let hasCode = try holdsData(
-      code, of: kind, reuseData: reuseData, isTrusted: kept != nil || isUnusedSetup)
+    // The default folder can be a link, for example to a folder with dotfiles.
+    let hasCode =
+      try sharesCode && files.existingFolder(code) != nil
+      || holdsData(code, of: kind, reuseData: reuseData, isTrusted: kept != nil || isUnusedSetup)
     let data = [(folder: desktop, isReused: hasDesktop), (folder: code, isReused: hasCode)]
     if reuseData && !hasDesktop && !hasCode {
       throw Failure("No data exists for \(label). Remove --reuse-data to create it.")
@@ -229,7 +240,8 @@ public struct Creator {
     var instance = Instance(
       kind, isDefault: false, app: app.path, launcher: launcher.path, desktopData: desktop.path,
       codeData: code.path)
-    if kind == .claude, let standard {
+    // One folder has one set of items, so there is nothing to link.
+    if kind == .claude, !sharesCode, let standard {
       instance.sharing = try rules(
         for: instance, shared: shared, from: standard, kept: keptInstance)
     }
@@ -237,20 +249,28 @@ public struct Creator {
     suitcase[kind] = instance
 
     let links = instance.items(.shared)
-    let changes =
-      [
-        "Copy \(original.lastPathComponent) to \(locations.display(app.path)).",
-        "Create the launcher \(locations.display(launcher.path)).",
-      ]
-      + data.map {
-        "\($0.isReused ? "Use the data in" : "Create") \(locations.display($0.folder.path))."
-      }
-      + (links.isEmpty
-        ? [] : ["Share with \(standard?.label ?? ""): \(links.joined(separator: ", "))."])
-      + [
-        existing == nil
-          ? "Add \(label) to the registry." : "Add \(kind.name) to \(label) in the registry."
-      ]
+    var changes = [
+      "Copy \(original.lastPathComponent) to \(locations.display(app.path)).",
+      "Create the launcher \(locations.display(launcher.path)).",
+    ]
+    changes += data.map {
+      "\($0.isReused ? "Use the data in" : "Create") \(locations.display($0.folder.path))."
+    }
+    if sharesCode {
+      changes.append(
+        "Use one Claude Code folder for \(label) and \(standard?.label ?? ""), because the conversations of \(label) are there. Both have the same memory, settings, and skills."
+      )
+    }
+    for (folder, count) in sessions?.lost(from: code.path, locations) ?? [] {
+      changes.append(
+        "Leave \(count.conversations) in \(locations.display(folder)). \(label) cannot open them.")
+    }
+    if !links.isEmpty {
+      changes.append("Share with \(standard?.label ?? ""): \(links.joined(separator: ", ")).")
+    }
+    changes.append(
+      existing == nil
+        ? "Add \(label) to the registry." : "Add \(kind.name) to \(label) in the registry.")
     let design = icon ?? .standard(registry.instances.count)
     if existing != nil, let position {
       registry.suitcases[position] = suitcase
